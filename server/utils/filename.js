@@ -18,4 +18,24 @@ function fixOriginalName(name) {
   }
 }
 
-module.exports = { fixOriginalName };
+/**
+ * 将客户端传来的文件名清洗为安全的相对路径。
+ * 统一反斜杠、去掉空段与 "."；含 ".."（路径穿越）或清洗后为空时返回 null，
+ * 调用方应丢弃该文件。
+ * @param {string} name multer 的 originalname（配合 preservePath 使用）
+ * @returns {string|null}
+ */
+function sanitizeRelPath(name) {
+  const fixed = fixOriginalName(name);
+  if (!fixed) return null;
+  const segments = fixed.replace(/\\/g, '/').split('/');
+  const safe = [];
+  for (const seg of segments) {
+    if (!seg || seg === '.') continue;
+    if (seg === '..') return null;
+    safe.push(seg);
+  }
+  return safe.length ? safe.join('/') : null;
+}
+
+module.exports = { fixOriginalName, sanitizeRelPath };

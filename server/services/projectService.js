@@ -107,7 +107,28 @@ async function deleteProjects(userId, projectIds) {
     await storageService.removeProjectFiles(v.storage_id);
   }
 
+  // 磁盘已清，DB 侧也要清掉挂载在该项目上的子表行，避免软删后留下孤儿数据
+  // （files/version 内容/tags；access_logs 作为访问历史保留，墓碑 projects 行也保留）
+  await query(`DELETE FROM files WHERE project_id IN (${validPlaceholders})`, validIds);
+  await query(`DELETE FROM project_versions WHERE project_id IN (${validPlaceholders})`, validIds);
+  await query(`DELETE FROM project_tags WHERE project_id IN (${validPlaceholders})`, validIds);
+
   return projects.length;
+}
+
+// 仅取项目元信息（含当前版本 storage_id），不加载 files 列表。
+// 用于分享入口的重定向路径等不需要文件清单的场景，避免无谓加载全部文件。
+async function getProjectMetaByShortId(shortId) {
+  const projects = await query(
+    `SELECT p.id, p.short_id, p.user_id, p.name, p.entry_file, p.file_count,
+            p.access_count, p.current_version, p.review_status, p.visibility, p.expires_at, p.created_at,
+            pv.storage_id as version_storage_id
+     FROM projects p
+     LEFT JOIN project_versions pv ON pv.project_id = p.id AND pv.version = p.current_version
+     WHERE p.short_id = ? AND p.status = 'active'`,
+    [shortId]
+  );
+  return projects[0] || null;
 }
 
 async function getByShortId(shortId) {
@@ -132,4 +153,4 @@ async function getByShortId(shortId) {
   return { project, files };
 }
 
-module.exports = { createProject, listProjects, getProjectById, deleteProjects, getByShortId };
+module.exports = { createProject, listProjects, getProjectById, deleteProjects, getByShortId, getProjectMetaByShortId };

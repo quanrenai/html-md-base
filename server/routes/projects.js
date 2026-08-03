@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const path = require('path');
+const fs = require('fs');
 const authGuard = require('../middleware/authGuard');
 const upload = require('../middleware/upload');
 const projectService = require('../services/projectService');
@@ -10,23 +11,37 @@ const versionService = require('../services/versionService');
 const tagService = require('../services/tagService');
 const accessService = require('../services/accessService');
 const { getMimeType } = require('../utils/mime');
-const { fixOriginalName } = require('../utils/filename');
+const { sanitizeRelPath } = require('../utils/filename');
 const config = require('../config');
 const { query } = require('../db');
+
+// 将 multer 收到的文件映射为内部结构，并清洗相对路径；
+// 路径非法（含 ../ 等）的文件直接丢弃并删除其临时文件
+async function mapUploadedFiles(reqFiles) {
+  const files = [];
+  for (const file of reqFiles) {
+    const relPath = sanitizeRelPath(file.originalname);
+    if (!relPath) {
+      await fs.promises.rm(file.path, { force: true }).catch(() => {});
+      continue;
+    }
+    files.push({
+      tempPath: file.path,
+      relPath,
+      mimeType: getMimeType(file.originalname),
+      size: file.size,
+    });
+  }
+  return files;
+}
 
 // 上传创建项目
 router.post('/', authGuard, upload.array('files', config.storage.maxFileCount), async (req, res) => {
   try {
-    if (!req.files || req.files.length === 0) {
+    const files = await mapUploadedFiles(req.files || []);
+    if (files.length === 0) {
       return res.status(400).json({ error: '没有上传文件' });
     }
-
-    const files = req.files.map(file => ({
-      tempPath: file.path,
-      relPath: fixOriginalName(file.originalname).replace(/\\/g, '/'),
-      mimeType: getMimeType(file.originalname),
-      size: file.size,
-    }));
 
     const totalSize = files.reduce((sum, f) => sum + f.size, 0);
     if (totalSize > config.storage.maxProjectSize) {
@@ -147,12 +162,10 @@ router.post('/:id/upload', authGuard, upload.array('files', config.storage.maxFi
       return res.status(400).json({ error: '没有上传文件' });
     }
 
-    const files = req.files.map(file => ({
-      tempPath: file.path,
-      relPath: fixOriginalName(file.originalname).replace(/\\/g, '/'),
-      mimeType: getMimeType(file.originalname),
-      size: file.size,
-    }));
+    const files = await mapUploadedFiles(req.files);
+    if (files.length === 0) {
+      return res.status(400).json({ error: '没有有效的上传文件' });
+    }
 
     const projectId = parseInt(req.params.id, 10);
     const result = await versionService.uploadNewVersion(req.session.user.id, projectId, files);

@@ -28,6 +28,10 @@ function fileFilter(req, file, cb) {
 const upload = multer({
   storage,
   fileFilter,
+  // 保留 multipart 文件名中的相对路径（如 "docs/assets/a.css"）。
+  // busboy 默认 basename() 会把目录前缀剥掉，导致拖入文件夹上传后结构全平。
+  // 路径穿越（../ 等）由 routes 层 fixOriginalName 之后的清洗逻辑兜底。
+  preservePath: true,
   limits: {
     fileSize: config.storage.maxFileSize,
     files: config.storage.maxFileCount,
