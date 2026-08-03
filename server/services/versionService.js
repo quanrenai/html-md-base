@@ -32,6 +32,9 @@ async function uploadNewVersion(userId, projectId, files) {
   const totalSize = files.reduce((sum, f) => sum + f.size, 0);
   const fileCount = files.length;
 
+  // 先落盘、后提交数据库：文件持久化失败时直接抛错，库里不会留下悬空记录
+  await storageService.persistFiles(storageId, files);
+
   const conn = await getConnection();
   try {
     await conn.beginTransaction();
@@ -75,9 +78,6 @@ async function uploadNewVersion(userId, projectId, files) {
 
     await conn.commit();
 
-    // 持久化新版本文件
-    await storageService.persistFiles(storageId, files);
-
     // 异步审查新版本
     if (config.review.mode !== 'relaxed') {
       reviewService.reviewProject(projectId, storageId).catch(err => {
@@ -88,6 +88,8 @@ async function uploadNewVersion(userId, projectId, files) {
     return { version: newVersion, storageId };
   } catch (err) {
     await conn.rollback();
+    // 数据库提交失败时清理已落盘的新版本文件（旧版本目录不受影响）
+    await storageService.removeProjectFiles(storageId).catch(() => {});
     throw err;
   } finally {
     conn.release();

@@ -18,6 +18,9 @@ async function createProject(userId, name, files, expiresInDays = null, visibili
     expiresAt = d.toISOString().slice(0, 19).replace('T', ' ');
   }
 
+  // 先落盘、后提交数据库：文件持久化失败时直接抛错，库里不会留下悬空记录
+  await storageService.persistFiles(shortId, files);
+
   const conn = await getConnection();
   try {
     await conn.beginTransaction();
@@ -37,11 +40,12 @@ async function createProject(userId, name, files, expiresInDays = null, visibili
     }
 
     await conn.commit();
-    await storageService.persistFiles(shortId, files);
 
     return { projectId, shortId, entryFile, expiresAt };
   } catch (err) {
     await conn.rollback();
+    // 数据库提交失败时清理已落盘的文件，避免磁盘残留
+    await storageService.removeProjectFiles(shortId).catch(() => {});
     throw err;
   } finally {
     conn.release();

@@ -1,12 +1,17 @@
 const multer = require('multer');
 const path = require('path');
-const os = require('os');
+const fs = require('fs');
 const config = require('../config');
 const { getExtension } = require('../utils/mime');
 
+// 临时目录放在存储目录内部，保证与最终目标同一文件系统，
+// 避免 fs.rename 跨设备时报 EXDEV（如 /tmp 与 /data 分属不同分区）
+const tmpDir = path.join(config.storage.dir, '.tmp');
+fs.mkdirSync(tmpDir, { recursive: true });
+
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
-    cb(null, os.tmpdir());
+    cb(null, tmpDir);
   },
   filename: (req, file, cb) => {
     const uniqueName = `hb-${Date.now()}-${Math.random().toString(36).slice(2)}${path.extname(file.originalname)}`;
