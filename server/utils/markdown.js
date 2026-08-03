@@ -1,0 +1,99 @@
+const { marked } = require('marked');
+
+marked.setOptions({
+  gfm: true,
+  breaks: false,
+  headerIds: true,
+  mangle: false,
+});
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/**
+ * 将 Markdown 文本渲染为完整的 HTML 页面（animal-island 风格排版）
+ * @param {string} mdContent
+ * @param {string} title
+ * @returns {string}
+ */
+function renderMarkdownPage(mdContent, title) {
+  const body = marked.parse(mdContent || '');
+  const safeTitle = escapeHtml(title || 'Markdown');
+
+  return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${safeTitle}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #fdf6e3; --card: #fffdf8; --border: #e8dcc8;
+    --text: #4a3f35; --muted: #8c7b6b; --primary: #5aa87e; --primary-bg: #e8f5ee;
+    --code-bg: #f5eeda; --link: #4a9d78;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: 'Nunito', 'Noto Sans SC', -apple-system, sans-serif;
+    font-weight: 500; line-height: 1.75; letter-spacing: 0.01em;
+    padding: 40px 20px;
+  }
+  .md-body {
+    max-width: 820px; margin: 0 auto; background: var(--card);
+    border: 2px solid var(--border); border-radius: 24px;
+    padding: 48px 56px;
+  }
+  .md-body h1, .md-body h2, .md-body h3, .md-body h4 {
+    font-weight: 800; line-height: 1.3; margin: 1.6em 0 0.6em;
+  }
+  .md-body h1 { font-size: 30px; font-weight: 900; padding-bottom: 12px; border-bottom: 2px solid var(--border); }
+  .md-body h2 { font-size: 24px; padding-bottom: 8px; border-bottom: 2px solid var(--border); }
+  .md-body h3 { font-size: 19px; }
+  .md-body h1:first-child, .md-body h2:first-child { margin-top: 0; }
+  .md-body p { margin: 0.9em 0; }
+  .md-body a { color: var(--link); font-weight: 700; text-decoration: none; border-bottom: 2px solid var(--primary-bg); }
+  .md-body a:hover { border-bottom-color: var(--primary); }
+  .md-body ul, .md-body ol { padding-left: 1.6em; margin: 0.9em 0; }
+  .md-body li { margin: 0.35em 0; }
+  .md-body blockquote {
+    margin: 1.2em 0; padding: 12px 20px; background: var(--primary-bg);
+    border-left: 4px solid var(--primary); border-radius: 0 12px 12px 0;
+    color: var(--muted);
+  }
+  .md-body blockquote p { margin: 0.3em 0; }
+  .md-body code {
+    font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+    font-size: 0.88em; background: var(--code-bg); padding: 2px 7px;
+    border-radius: 6px; color: #b3541e;
+  }
+  .md-body pre {
+    background: #3d3428; color: #f5eeda; padding: 18px 22px;
+    border-radius: 16px; overflow-x: auto; margin: 1.2em 0; line-height: 1.6;
+  }
+  .md-body pre code { background: none; color: inherit; padding: 0; font-size: 13.5px; }
+  .md-body table { border-collapse: collapse; width: 100%; margin: 1.2em 0; font-size: 14.5px; }
+  .md-body th, .md-body td { border: 2px solid var(--border); padding: 9px 14px; text-align: left; }
+  .md-body th { background: var(--code-bg); font-weight: 800; }
+  .md-body tr:nth-child(even) td { background: #fbf7ec; }
+  .md-body img { max-width: 100%; border-radius: 12px; border: 2px solid var(--border); }
+  .md-body hr { border: none; border-top: 2px solid var(--border); margin: 2em 0; }
+  .md-body input[type="checkbox"] { accent-color: var(--primary); margin-right: 6px; }
+  @media (max-width: 640px) { .md-body { padding: 28px 22px; border-radius: 18px; } }
+</style>
+</head>
+<body>
+<article class="md-body">${body}</article>
+</body>
+</html>`;
+}
+
+module.exports = { renderMarkdownPage };

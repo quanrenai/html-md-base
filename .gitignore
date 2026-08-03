@@ -1,0 +1,50 @@
+# 依赖
+node_modules/
+
+# 运行时数据（上传文件、临时文件）
+storage/
+tmp/
+temp/
+
+# 环境变量（含密钥，禁止入库；.env.example 保留作为模板）
+.env
+.env.local
+.env.*.local
+
+# 日志
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# PM2
+.pm2/
+ecosystem.config.js.bak
+
+# 测试覆盖率
+coverage/
+.nyc_output/
+
+# 编辑器 / IDE
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+*.swo
+*~
+
+# 操作系统
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# 备份与导出
+*.bak
+*.sql.gz
+backup/
+docs/
