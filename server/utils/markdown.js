@@ -1,4 +1,5 @@
 const { marked } = require('marked');
+const sanitizeHtml = require('sanitize-html');
 
 marked.setOptions({
   gfm: true,
@@ -15,17 +16,66 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+// marked 会把 md 中内嵌的原始 HTML 原样透传，渲染页又允许脚本（mermaid 需要），
+// 因此必须先消毒：剥离 script/style 等危险标签，再进入页面模板。
+// 良性 HTML（details、video 等）仍保留可用。
+const SANITIZE_OPTIONS = {
+  allowedTags: sanitizeHtml.defaults.allowedTags.concat([
+    'img', 'input', 'del', 'details', 'summary', 'video', 'audio', 'source',
+  ]),
+  allowedAttributes: {
+    a: ['href', 'title'],
+    img: ['src', 'alt', 'title', 'width', 'height'],
+    code: ['class'],
+    span: ['class'],
+    input: ['type', 'checked', 'disabled'],
+    details: ['open'],
+    video: ['src', 'controls', 'poster', 'width', 'height'],
+    audio: ['src', 'controls'],
+    source: ['src', 'type'],
+  },
+  // 保留 marked 生成的语言类（如 language-mermaid）
+  allowedClasses: { code: ['language-*'] },
+  allowedSchemes: ['http', 'https', 'mailto'],
+  // 彻底移除 script/style 连同内容，杜绝执行与样式注入
+  exclusiveFilter: (frame) => frame.tag === 'script' || frame.tag === 'style',
+};
+
+/**
+ * 消毒 marked 渲染出的 HTML（上传的 md 属不可信内容）
+ * @param {string} html
+ * @returns {string}
+ */
+function sanitizeBody(html) {
+  return sanitizeHtml(html, SANITIZE_OPTIONS);
+}
+
+// mermaid 页注入的脚本（绝对路径：md 页挂在 /s/:id/... 任意深度下）
+const MERMAID_SCRIPTS = [
+  '<script defer src="/js/vendor/mermaid.min.js"></script>',
+  '<script defer src="/js/markdown-viewer.js"></script>',
+].join('\n');
+
+const MERMAID_STYLES = `
+  .md-body .mermaid {
+    margin: 1.2em 0; padding: 18px 20px;
+    background: #fffdf8; border: 2px solid var(--border);
+    border-radius: 16px; overflow-x: auto;
+  }
+  .md-body .mermaid svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }`;
+
 /**
  * 将 Markdown 文本渲染为完整的 HTML 页面（animal-island 风格排版）
  * @param {string} mdContent
  * @param {string} title
- * @returns {string}
+ * @returns {{ html: string, hasMermaid: boolean }}
  */
 function renderMarkdownPage(mdContent, title) {
-  const body = marked.parse(mdContent || '');
+  const body = sanitizeBody(marked.parse(mdContent || ''));
   const safeTitle = escapeHtml(title || 'Markdown');
+  const hasMermaid = body.includes('language-mermaid');
 
-  return `<!DOCTYPE html>
+  const html = `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -87,13 +137,17 @@ function renderMarkdownPage(mdContent, title) {
   .md-body img { max-width: 100%; border-radius: 12px; border: 2px solid var(--border); }
   .md-body hr { border: none; border-top: 2px solid var(--border); margin: 2em 0; }
   .md-body input[type="checkbox"] { accent-color: var(--primary); margin-right: 6px; }
+  ${hasMermaid ? MERMAID_STYLES : ''}
   @media (max-width: 640px) { .md-body { padding: 28px 22px; border-radius: 18px; } }
 </style>
 </head>
 <body>
 <article class="md-body">${body}</article>
+${hasMermaid ? MERMAID_SCRIPTS : ''}
 </body>
 </html>`;
+
+  return { html, hasMermaid };
 }
 
 module.exports = { renderMarkdownPage };

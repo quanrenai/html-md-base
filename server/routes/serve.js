@@ -16,15 +16,17 @@ function isMarkdown(filePath) {
 }
 
 /**
- * 渲染并发送 Markdown 页面（脚本被 CSP 完全禁用）
+ * 渲染并发送 Markdown 页面
+ * 默认仍完全禁用脚本（上传内容中的原始 HTML 已被服务端消毒，CSP 为纵深防御）；
+ * 仅当文档含 mermaid 代码块时，允许本站脚本（自托管 mermaid.js）以渲染流程图。
  */
 function sendMarkdown(res, absPath, title) {
   const content = fs.readFileSync(absPath, 'utf-8');
-  const html = renderMarkdownPage(content, title);
+  const { html, hasMermaid } = renderMarkdownPage(content, title);
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  // Markdown 渲染页禁用一切脚本，仅允许内联样式与图片
-  res.setHeader('Content-Security-Policy',
-    "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data: https:; base-uri 'none'; frame-ancestors 'none'");
+  res.setHeader('Content-Security-Policy', hasMermaid
+    ? "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data: https:; base-uri 'none'; frame-ancestors 'none'"
+    : "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data: https:; base-uri 'none'; frame-ancestors 'none'");
   res.send(html);
 }
 
