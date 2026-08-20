@@ -68,9 +68,10 @@ const MERMAID_STYLES = `
  * 将 Markdown 文本渲染为完整的 HTML 页面（animal-island 风格排版）
  * @param {string} mdContent
  * @param {string} title
+ * @param {string} [downloadUrl] 下载原始文件的链接（右上角按钮），空串则不显示
  * @returns {{ html: string, hasMermaid: boolean }}
  */
-function renderMarkdownPage(mdContent, title) {
+function renderMarkdownPage(mdContent, title, downloadUrl = '') {
   const body = sanitizeBody(marked.parse(mdContent || ''));
   const safeTitle = escapeHtml(title || 'Markdown');
   const hasMermaid = body.includes('language-mermaid');
@@ -137,11 +138,21 @@ function renderMarkdownPage(mdContent, title) {
   .md-body img { max-width: 100%; border-radius: 12px; border: 2px solid var(--border); }
   .md-body hr { border: none; border-top: 2px solid var(--border); margin: 2em 0; }
   .md-body input[type="checkbox"] { accent-color: var(--primary); margin-right: 6px; }
+  .md-download {
+    position: fixed; top: 16px; right: 16px; z-index: 100;
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 9px 16px; background: var(--primary); color: #fff;
+    font-size: 13.5px; font-weight: 800; border-radius: 999px;
+    box-shadow: 0 4px 14px rgba(90, 168, 126, 0.35);
+    text-decoration: none; letter-spacing: 0.02em;
+  }
+  .md-download:hover { background: #4a9d78; }
   ${hasMermaid ? MERMAID_STYLES : ''}
   @media (max-width: 640px) { .md-body { padding: 28px 22px; border-radius: 18px; } }
 </style>
 </head>
 <body>
+${downloadUrl ? `<a class="md-download" href="${escapeHtml(downloadUrl)}" download title="下载原始文件">⬇ 下载原文件</a>` : ''}
 <article class="md-body">${body}</article>
 ${hasMermaid ? MERMAID_SCRIPTS : ''}
 </body>
@@ -150,4 +161,4 @@ ${hasMermaid ? MERMAID_SCRIPTS : ''}
   return { html, hasMermaid };
 }
 
-module.exports = { renderMarkdownPage };
+module.exports = { renderMarkdownPage, escapeHtml };

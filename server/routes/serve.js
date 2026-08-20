@@ -5,8 +5,8 @@ const path = require('path');
 const projectService = require('../services/projectService');
 const storageService = require('../services/storageService');
 const accessService = require('../services/accessService');
-const { getMimeType } = require('../utils/mime');
-const { renderMarkdownPage } = require('../utils/markdown');
+const { getMimeType, getExtension } = require('../utils/mime');
+const { renderMarkdownPage, escapeHtml } = require('../utils/markdown');
 const { query } = require('../db');
 const { normalizeDir, pathKind, listEntries, renderDirectoryIndex, encodeRelPath } = require('../utils/directoryIndex');
 
@@ -20,14 +20,41 @@ function isMarkdown(filePath) {
  * 默认仍完全禁用脚本（上传内容中的原始 HTML 已被服务端消毒，CSP 为纵深防御）；
  * 仅当文档含 mermaid 代码块时，允许本站脚本（自托管 mermaid.js）以渲染流程图。
  */
-function sendMarkdown(res, absPath, title) {
-  const content = fs.readFileSync(absPath, 'utf-8');
-  const { html, hasMermaid } = renderMarkdownPage(content, title);
+function sendMarkdown(req, res, filePath, title) {
+  const content = fs.readFileSync(filePath, 'utf-8');
+  const { html, hasMermaid } = renderMarkdownPage(content, title, downloadUrlOf(req));
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Content-Security-Policy', hasMermaid
     ? "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data: https:; base-uri 'none'; frame-ancestors 'none'"
     : "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data: https:; base-uri 'none'; frame-ancestors 'none'");
   res.send(html);
+}
+
+/**
+ * 当前页面对应的「下载原始文件」链接：同路径追加 ?download
+ */
+function downloadUrlOf(req) {
+  return req.originalUrl.split('?')[0] + '?download';
+}
+
+// 注入到原始 HTML 页面的下载按钮（内联样式即可，无需脚本，不受页面自身 CSP 影响）
+const HTML_DOWNLOAD_BUTTON_STYLE =
+  "position:fixed;top:14px;right:14px;z-index:99999;display:inline-flex;align-items:center;gap:6px;" +
+  "padding:8px 14px;background:#ffffff;color:#333333;font-size:13px;font-weight:600;" +
+  "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;" +
+  "border:1px solid #d9d9d9;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,0.18);text-decoration:none;";
+
+/**
+ * 发送原始 HTML 页面，并在 </body> 前注入右上角下载按钮（磁盘上的文件不被修改）
+ */
+function sendHtmlWithDownload(res, filePath, downloadUrl) {
+  const content = fs.readFileSync(filePath, 'utf-8');
+  const button = `<a href="${escapeHtml(downloadUrl)}" download title="下载原始文件" style="${HTML_DOWNLOAD_BUTTON_STYLE}">⬇ 下载原文件</a>`;
+  const idx = content.lastIndexOf('</body>');
+  const injected = idx === -1 ? content + button : content.slice(0, idx) + button + content.slice(idx);
+  res.setHeader('Content-Type', getMimeType(filePath));
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.send(injected);
 }
 
 /**
@@ -150,9 +177,22 @@ router.get('/s/:shortId/*', async (req, res) => {
     if (!filePath) return res.status(403).send('Forbidden');
     if (!fs.existsSync(filePath)) return res.status(404).send('Not Found');
 
-    // 直接访问 .md 子文件时渲染为网页
-    if (isMarkdown(filePath)) {
-      return sendMarkdown(res, filePath, path.basename(relPath));
+    // 下载原始文件：不渲染 md、不注入 HTML 按钮，原样发送并标记为附件
+    const isDownload = req.query.download !== undefined;
+
+    if (isMarkdown(filePath) && !isDownload) {
+      return sendMarkdown(req, res, filePath, path.basename(relPath));
+    }
+
+    if (isDownload) {
+      res.attachment(path.basename(relPath));
+      return res.sendFile(filePath);
+    }
+
+    // 原始 HTML 页面：注入右上角「下载原文件」按钮
+    const ext = getExtension(relPath);
+    if (ext === '.html' || ext === '.htm') {
+      return sendHtmlWithDownload(res, filePath, downloadUrlOf(req));
     }
 
     const mimeType = getMimeType(relPath);
