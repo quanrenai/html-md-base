@@ -10,6 +10,8 @@
  * - 所有用户内容（文件名/目录名/项目名）必须 escapeHtml，防注入。
  */
 
+const { t, langSwitchHtml } = require('../i18n');
+
 function escapeHtml(str) {
   return String(str)
     .replace(/&/g, '&amp;')
@@ -98,15 +100,16 @@ function sharePath(shortId, relPath) {
 /**
  * 渲染目录索引 HTML 页面。
  * @param {{shortId:string, projectName:string, dirPath:string,
- *          entries:{dirs:string[], files:Array<{name:string,path:string,size:number}>}}} opts
+ *          entries:{dirs:string[], files:Array<{name:string,path:string,size:number}>},
+ *          lang?:'zh'|'en', pageUrl?:string}} opts
  */
-function renderDirectoryIndex({ shortId, projectName, dirPath, entries }) {
-  const safeName = escapeHtml(projectName || '项目');
+function renderDirectoryIndex({ shortId, projectName, dirPath, entries, lang = 'zh', pageUrl = '' }) {
+  const safeName = escapeHtml(projectName || t(lang, 'dirIndex.defaultProjectName'));
   const safeShort = escapeHtml(shortId);
 
   // 面包屑：根 + 各级目录
   const segs = dirPath ? dirPath.split('/') : [];
-  const crumbs = [`<a class="crumb" href="/s/${safeShort}">根目录</a>`];
+  const crumbs = [`<a class="crumb" href="/s/${safeShort}">${t(lang, 'dirIndex.root')}</a>`];
   let acc = '';
   segs.forEach((seg, i) => {
     acc = acc ? acc + '/' + seg : seg;
@@ -123,7 +126,7 @@ function renderDirectoryIndex({ shortId, projectName, dirPath, entries }) {
     return `<a class="entry dir" href="${href}">
       <span class="icon">📁</span>
       <span class="name">${escapeHtml(d)}</span>
-      <span class="meta">目录</span>
+      <span class="meta">${t(lang, 'dirIndex.folder')}</span>
     </a>`;
   }).join('');
 
@@ -141,11 +144,11 @@ function renderDirectoryIndex({ shortId, projectName, dirPath, entries }) {
   const body = `${dirRows}${fileRows}`;
 
   return `<!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="${lang === 'en' ? 'en' : 'zh-CN'}">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>${safeName} - 目录</title>
+<title>${t(lang, 'dirIndex.title', { name: safeName })}</title>
 <style>
   :root {
     --bg: #fdf6e3; --card: #fffdf8; --border: #e8dcc8;
@@ -188,14 +191,19 @@ function renderDirectoryIndex({ shortId, projectName, dirPath, entries }) {
   .entry.file .name { color: var(--link); font-weight: 600; }
   .entry .meta { flex-shrink: 0; color: var(--muted); font-size: 12px; }
   .empty { color: var(--muted); padding: 40px; text-align: center; }
+  .sub .lang-switch { font-size: 12px; font-weight: 600; }
+  .lang-switch a { color: var(--muted); text-decoration: none; font-weight: 700; }
+  .lang-switch a:hover { color: var(--link); text-decoration: underline; }
+  .lang-switch .current { color: var(--text); font-weight: 800; }
+  .lang-sep { margin: 0 6px; color: #d8cbb6; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>${safeName}</h1>
-  <div class="sub">分享 ID：<code>${safeShort}</code></div>
+  <div class="sub">${t(lang, 'dirIndex.shareId')}<code>${safeShort}</code> · ${langSwitchHtml(pageUrl, lang)}</div>
   <nav class="breadcrumb">${crumbs.join('')}</nav>
-  <div class="entries">${body || '<div class="empty">该目录为空</div>'}</div>
+  <div class="entries">${body || `<div class="empty">${t(lang, 'dirIndex.empty')}</div>`}</div>
 </div>
 </body>
 </html>`;

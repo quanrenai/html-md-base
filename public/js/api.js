@@ -1,3 +1,5 @@
+const { t } = I18N;
+
 const api = {
   async getMe() {
     const res = await fetch('/auth/me');
@@ -20,11 +22,11 @@ const api = {
       xhr.onload = () => {
         if (xhr.status >= 200 && xhr.status < 300) resolve(JSON.parse(xhr.responseText));
         else {
-          try { reject(new Error(JSON.parse(xhr.responseText).error || '上传失败')); }
-          catch { reject(new Error('上传失败')); }
+          try { reject(new Error(JSON.parse(xhr.responseText).error || t('api.uploadFailed'))); }
+          catch { reject(new Error(t('api.uploadFailed'))); }
         }
       };
-      xhr.onerror = () => reject(new Error('网络错误'));
+      xhr.onerror = () => reject(new Error(t('api.networkError')));
       xhr.send(formData);
     });
   },
@@ -33,7 +35,7 @@ const api = {
     const params = new URLSearchParams();
     if (dirId !== null && dirId !== undefined) params.set('dirId', dirId);
     const res = await fetch(`/api/projects?${params}`);
-    if (!res.ok) throw new Error('获取列表失败');
+    if (!res.ok) throw new Error(t('api.listFailed'));
     return res.json();
   },
 
@@ -41,7 +43,7 @@ const api = {
     const params = new URLSearchParams();
     params.set('parentId', parentId === null || parentId === undefined ? '' : parentId);
     const res = await fetch(`/api/dirs?${params}`);
-    if (!res.ok) throw new Error('获取目录失败');
+    if (!res.ok) throw new Error(t('api.dirsFailed'));
     return res.json();
   },
 
@@ -61,14 +63,14 @@ const api = {
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      throw new Error(data.error || '创建目录失败');
+      throw new Error(data.error || t('api.createDirFailed'));
     }
     return res.json();
   },
 
   async deleteDir(id) {
     const res = await fetch(`/api/dirs/${id}`, { method: 'DELETE' });
-    if (!res.ok) throw new Error('删除目录失败');
+    if (!res.ok) throw new Error(t('api.deleteDirFailed'));
     return res.json();
   },
 
@@ -77,7 +79,7 @@ const api = {
     if (q) params.set('q', q);
     if (tag) params.set('tag', tag);
     const res = await fetch(`/api/projects/search?${params}`);
-    if (!res.ok) throw new Error('搜索失败');
+    if (!res.ok) throw new Error(t('api.searchFailed'));
     return res.json();
   },
 
@@ -93,7 +95,7 @@ const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ tags }),
     });
-    if (!res.ok) throw new Error('设置标签失败');
+    if (!res.ok) throw new Error(t('api.setTagsFailed'));
     return res.json();
   },
 
@@ -103,7 +105,7 @@ const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ expiresIn }),
     });
-    if (!res.ok) throw new Error('修改有效期失败');
+    if (!res.ok) throw new Error(t('api.setExpiresFailed'));
     return res.json();
   },
 
@@ -113,13 +115,13 @@ const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ visibility }),
     });
-    if (!res.ok) throw new Error('修改可见性失败');
+    if (!res.ok) throw new Error(t('api.setVisibilityFailed'));
     return res.json();
   },
 
   async deleteProject(id) {
     const res = await fetch(`/api/projects/${id}`, { method: 'DELETE' });
-    if (!res.ok) throw new Error('删除失败');
+    if (!res.ok) throw new Error(t('api.deleteFailed'));
     return res.json();
   },
 
@@ -129,7 +131,7 @@ const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ids }),
     });
-    if (!res.ok) throw new Error('批量删除失败');
+    if (!res.ok) throw new Error(t('api.batchDeleteFailed'));
     return res.json();
   },
 };

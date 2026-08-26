@@ -1,4 +1,5 @@
 const { query } = require('../db');
+const { i18nError } = require('../i18n');
 
 /**
  * 创建目录
@@ -8,13 +9,13 @@ const { query } = require('../db');
  */
 async function createDirectory(userId, name, parentId = null) {
   const trimmed = (name || '').trim();
-  if (!trimmed) throw new Error('目录名不能为空');
-  if (trimmed.length > 64) throw new Error('目录名不能超过 64 个字符');
-  if (/[/\\]/.test(trimmed)) throw new Error('目录名不能包含 / 或 \\');
+  if (!trimmed) throw i18nError('dir.nameEmpty');
+  if (trimmed.length > 64) throw i18nError('dir.nameTooLong');
+  if (/[/\\]/.test(trimmed)) throw i18nError('dir.nameInvalidChars');
 
   if (parentId !== null) {
     const parents = await query('SELECT id FROM directories WHERE id = ? AND user_id = ?', [parentId, userId]);
-    if (!parents.length) throw new Error('父目录不存在');
+    if (!parents.length) throw i18nError('dir.parentNotFound');
   }
 
   // 同级重名检查
@@ -22,7 +23,7 @@ async function createDirectory(userId, name, parentId = null) {
     (parentId === null ? 'parent_id IS NULL' : 'parent_id = ?');
   const dupParams = parentId === null ? [userId, trimmed] : [userId, trimmed, parentId];
   const dup = await query(dupSql, dupParams);
-  if (dup.length) throw new Error('当前目录下已存在同名目录');
+  if (dup.length) throw i18nError('dir.duplicate');
 
   const result = await query(
     'INSERT INTO directories (user_id, parent_id, name) VALUES (?, ?, ?)',
@@ -68,7 +69,7 @@ async function getPath(userId, dirId = null) {
  */
 async function deleteDirectory(userId, dirId) {
   const dirs = await query('SELECT id FROM directories WHERE id = ? AND user_id = ?', [dirId, userId]);
-  if (!dirs.length) throw new Error('目录不存在');
+  if (!dirs.length) throw i18nError('dir.notFound');
 
   // 递归收集所有后代目录 id
   const allDirIds = [dirId];

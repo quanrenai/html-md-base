@@ -3,6 +3,7 @@ const session = require('express-session');
 const path = require('path');
 const config = require('./config');
 const securityHeaders = require('./middleware/securityHeaders');
+const { getLang, t } = require('./i18n');
 const { startExpirationTimer } = require('./services/expirationService');
 
 const authRoutes = require('./routes/auth');
@@ -35,21 +36,22 @@ app.use('/api/dirs', dirRoutes);
 app.use('/', serveRoutes);
 
 app.use((err, req, res, next) => {
+  const lang = getLang(req);
   if (err.code === 'LIMIT_FILE_SIZE') {
-    return res.status(400).json({ error: '文件大小超过 50MB 限制' });
+    return res.status(400).json({ error: t(lang, 'upload.fileTooLarge') });
   }
   if (err.code === 'LIMIT_FILE_COUNT') {
-    return res.status(400).json({ error: '文件数量超过 500 个限制' });
+    return res.status(400).json({ error: t(lang, 'upload.tooManyFiles') });
   }
   if (err.message && err.message.includes('不允许的文件类型')) {
     return res.status(400).json({ error: err.message });
   }
   console.error('Unhandled error:', err);
-  res.status(500).json({ error: '服务器内部错误' });
+  res.status(500).json({ error: t(lang, 'common.internalError') });
 });
 
 app.listen(config.port, () => {
-  console.log(`HTML-Base running at http://localhost:${config.port}`);
+  console.log(`HTML-MD-Base running at http://localhost:${config.port}`);
   console.log(`Review mode: ${config.review.mode}`);
   startExpirationTimer();
 });

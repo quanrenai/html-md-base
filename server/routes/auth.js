@@ -3,11 +3,15 @@ const router = express.Router();
 const config = require('../config');
 const casService = require('../services/casService');
 const { query } = require('../db');
+const { getLang, shouldPersistLang, persistLang, t, langSwitchHtml } = require('../i18n');
 
-// GET /auth/login
+// GET /auth/login（支持 ?lang=zh|en 切换语言并写入 cookie，供表单提交后沿用）
 router.get('/login', async (req, res) => {
+  const lang = getLang(req);
+  if (shouldPersistLang(req)) persistLang(res, lang);
+
   if (config.authMode === 'dev') {
-    return res.send(DEV_LOGIN_HTML);
+    return res.send(renderDevLoginPage(lang));
   }
   const loginUrl = await casService.getLoginUrl();
   res.redirect(loginUrl);
@@ -15,13 +19,14 @@ router.get('/login', async (req, res) => {
 
 // POST /auth/dev-login（仅 dev 模式）
 router.post('/dev-login', async (req, res) => {
+  const lang = getLang(req);
   if (config.authMode !== 'dev') {
     return res.status(404).send('Not Found');
   }
 
   const { username, password } = req.body;
   if (username !== config.devAdmin.user || password !== config.devAdmin.pass) {
-    return res.status(401).send(DEV_LOGIN_HTML.replace('<!--ERROR-->', '<p class="error">用户名或密码错误</p>'));
+    return res.status(401).send(renderDevLoginPage(lang, 'login.badCredentials'));
   }
 
   // 确保 dev 用户存在于数据库
@@ -44,12 +49,13 @@ router.post('/dev-login', async (req, res) => {
 
 // GET /auth/callback?ticket=xxx（CAS 模式）
 router.get('/callback', async (req, res) => {
+  const lang = getLang(req);
   if (config.authMode === 'dev') {
     return res.redirect('/');
   }
 
   const { ticket } = req.query;
-  if (!ticket) return res.status(400).send('缺少 ticket 参数');
+  if (!ticket) return res.status(400).send(t(lang, 'auth.missingTicket'));
 
   try {
     const userInfo = await casService.validateTicket(ticket);
@@ -74,7 +80,7 @@ router.get('/callback', async (req, res) => {
     res.redirect(casConfig.frontendOrigin + '/');
   } catch (err) {
     console.error('CAS validation failed:', err.message);
-    res.status(401).send(`CAS 认证失败: ${err.message}`);
+    res.status(401).send(`${t(lang, 'auth.casFailed')}: ${err.message}`);
   }
 });
 
@@ -106,12 +112,15 @@ router.get('/cas/status', async (req, res) => {
 });
 
 // Dev 登录页 HTML（animal-island 风格）
-const DEV_LOGIN_HTML = `<!DOCTYPE html>
-<html lang="zh-CN">
+// errorKey 为 i18n 词条 key，空则不显示错误
+function renderDevLoginPage(lang, errorKey = '') {
+  const errorHtml = errorKey ? `\n    <p class="error">${t(lang, errorKey)}</p>` : '';
+  return `<!DOCTYPE html>
+<html lang="${lang === 'en' ? 'en' : 'zh-CN'}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>HTML-Base 登录</title>
+  <title>${t(lang, 'login.title')}</title>
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -169,27 +178,36 @@ const DEV_LOGIN_HTML = `<!DOCTYPE html>
       background: #fef9e7; color: #b8860b;
       font-size: 11px; font-weight: 700;
     }
+    .lang-row { margin-top: 16px; font-size: 12px; }
+    .lang-switch { color: #8c7b6b; }
+    .lang-switch a { color: #4a9d78; text-decoration: none; font-weight: 700; }
+    .lang-switch a:hover { text-decoration: underline; }
+    .lang-switch .current { color: #4a3f35; font-weight: 800; }
+    .lang-sep { margin: 0 6px; color: #d8cbb6; }
   </style>
 </head>
 <body>
   <div class="login-card">
-    <h1>HTML-Base</h1>
-    <p>团队静态资源托管</p>
+    <h1>HTML-MD-Base</h1>
+    <p>${t(lang, 'login.tagline')}</p>
     <!--ERROR-->
+    ${errorHtml}
     <form method="POST" action="/auth/dev-login">
       <div class="form-group">
-        <label>用户名</label>
+        <label>${t(lang, 'login.username')}</label>
         <input type="text" name="username" value="admin" autocomplete="username">
       </div>
       <div class="form-group">
-        <label>密码</label>
-        <input type="password" name="password" placeholder="请输入密码" autocomplete="current-password">
+        <label>${t(lang, 'login.password')}</label>
+        <input type="password" name="password" placeholder="${t(lang, 'login.passwordPlaceholder')}" autocomplete="current-password">
       </div>
-      <button type="submit" class="btn-login">登 录</button>
+      <button type="submit" class="btn-login">${t(lang, 'login.submit')}</button>
     </form>
-    <span class="dev-badge">DEV 模式 · 无需 CAS</span>
+    <span class="dev-badge">${t(lang, 'login.devBadge')}</span>
+    <div class="lang-row">${langSwitchHtml('/auth/login', lang)}</div>
   </div>
 </body>
 </html>`;
+}
 
 module.exports = router;

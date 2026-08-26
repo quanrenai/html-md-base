@@ -1,141 +1,153 @@
-# HTML-Base
+# HTML-MD-Base
 
-团队内部静态资源托管与分享工具。拖入 HTML 项目文件夹 / Markdown / 文本文件，即刻生成唯一访问地址，团队成员通过 CAS 统一身份认证后在线访问；支持公开链接分享给外部用户。
+**[English](./README.md)** | [简体中文](./README.zh-CN.md)
 
-## 功能特性
+A self-hosted static content hosting and sharing tool for teams. Drop in an HTML project folder, a Markdown file, or plain text — HTML-MD-Base instantly serves it at a unique URL like `https://<your-domain>/s/<short_id>`. Team members access it through CAS single sign-on; individual items can also be marked public and shared with outside users.
 
-- **拖拽上传**：支持多文件、整个文件夹（保留目录结构），自动识别入口文件（index.html → 根目录 html → index/README.md）
-- **唯一访问地址**：`https://<域名>/s/<short_id>`，一键复制、批量复制
-- **目录管理**：自建多级目录组织项目，面包屑导航，上传时指定目标目录
-- **Markdown 渲染**：`.md` 文件自动渲染为带样式的网页（服务端 marked 渲染，禁用脚本执行）
-- **三级可见性**：`private` 仅自己 / `team` 团队登录可见 / `public` 公开免登录（可分享给客户）
-- **有效期**：永久 / 1 / 7 / 30 / 90 天，过期自动下线并清理
-- **安全审查**：8 条静态规则引擎（拦截钓鱼表单、Cookie 窃取、隐藏 iframe、挖矿脚本等）+ 可选 LLM 语义审查；预览页 CSP 安全头；Markdown 页完全禁用脚本
-- **版本覆盖**：对已有项目重新上传自动生成新版本，历史版本可查
-- **搜索与标签**：按名称搜索、标签筛选
-- **访问统计**：访问次数、今日访问、最近访问记录
+## Features
 
-## 技术栈
+- **Drag & drop upload** — multiple files or whole folders (structure preserved), with automatic entry-file detection (`index.html` → root-level HTML → `index`/`README.md`)
+- **Unique share URL** — `https://<your-domain>/s/<short_id>`, one-click copy or batch copy
+- **Folder management** — organize projects in nested folders with breadcrumb navigation; pick a destination folder at upload time
+- **Markdown rendering** — `.md` files are rendered as styled pages on the server (marked + sanitize-html, scripts disabled); Mermaid diagrams supported
+- **Three visibility levels** — `private` (owner only) / `team` (login required) / `public` (no login, shareable with clients)
+- **Expiry** — never / 1 / 7 / 30 / 90 days; expired items are taken offline and cleaned up automatically
+- **Security review** — an 8-rule static engine (blocks phishing forms, cookie exfiltration, hidden iframes, crypto-mining scripts, …) plus an optional LLM-based semantic review; CSP headers on preview pages; scripts fully disabled on Markdown pages
+- **Versioning** — re-uploading to an existing project creates a new version; history is kept
+- **Search & tags** — search by name, filter by tag
+- **Access stats** — view counts, daily views, recent access log
+- **Bilingual UI** — Simplified Chinese and English out of the box (see [i18n](#internationalization-i18n))
 
-| 层 | 选型 |
+## Tech Stack
+
+| Layer | Choice |
 |----|------|
-| 后端 | Node.js 20 + Express 4 |
-| 数据库 | MySQL 8.0（mysql2 原生 SQL） |
-| 文件存储 | 本地磁盘 `./storage/`（按 short_id 分目录） |
-| 认证 | CAS 3.0（金智统一身份认证）/ dev 本地账户 |
-| 前端 | 原生 HTML/CSS/JS，animal-island 风格 |
-| Markdown | marked（服务端渲染） |
+| Backend | Node.js 20 + Express 4 |
+| Database | MySQL 8.0 (mysql2, raw SQL) |
+| File storage | Local disk `./storage/` (one directory per short_id) |
+| Auth | CAS 3.0 SSO / local dev account |
+| Frontend | Vanilla HTML/CSS/JS, no build step |
+| Markdown | marked (server-side rendering) |
 
-## 目录结构
+## Project Structure
 
 ```
-html-base/
+html-md-base/
 ├── server/
-│   ├── index.js              # 入口：Express + session + 过期清理定时器
-│   ├── config.js             # .env 配置（含文件类型白名单）
-│   ├── db.js                 # MySQL 连接池
+│   ├── index.js              # Entry: Express + session + expiry timer
+│   ├── config.js             # .env config (incl. file-type whitelist)
+│   ├── i18n.js               # Server-side zh/en message catalogs
+│   ├── db.js                 # MySQL connection pool
 │   ├── routes/
-│   │   ├── auth.js           # CAS 登录/回调/登出 + dev 登录页
-│   │   ├── projects.js       # 项目 CRUD / 版本 / 标签 / 可见性 / 有效期
-│   │   ├── dirs.js           # 目录 CRUD / 面包屑路径
-│   │   └── serve.js          # /s/:shortId 页面与静态资源访问
-│   ├── middleware/           # authGuard / multer 上传 / 安全头
+│   │   ├── auth.js           # CAS login/callback/logout + dev login page
+│   │   ├── projects.js       # Project CRUD / versions / tags / visibility / expiry
+│   │   ├── dirs.js           # Folder CRUD / breadcrumb path
+│   │   └── serve.js          # /s/:shortId pages and static asset serving
+│   ├── middleware/           # authGuard / multer upload / security headers
 │   ├── services/             # cas / project / dir / storage / review / llm / access / expiration
-│   └── utils/                # shortId / mime / 文件名修复 / 入口识别 / markdown 渲染
-├── public/                   # 前端（index.html + css + js）
+│   └── utils/                # shortId / mime / filename fix / entry detection / markdown / directory index
+├── public/                   # Frontend (index.html + css + js, incl. js/i18n.js)
 ├── sql/
-│   ├── schema.sql            # 完整初始化脚本（幂等，可重复执行）
+│   ├── schema.sql            # Full idempotent initialization script
 │   ├── migrate_directories.sql
-│   └── migrate_public_visibility.sql   # 旧版本升级用
-├── storage/                  # 上传文件存储（gitignore，需可写）
+│   └── migrate_public_visibility.sql   # For upgrading older databases
+├── storage/                  # Uploaded files (gitignored, must be writable)
 ├── .env.example
 └── package.json
 ```
 
-## 快速开始（本地开发）
+## Quick Start (Local Development)
 
 ```bash
-# 1. 安装依赖
+# 1. Install dependencies
 npm install
 
-# 2. 初始化数据库（创建库表 + 种子配置）
+# 2. Initialize the database (creates tables + seed config)
 mysql -u root -p < sql/schema.sql
 
-# 3. 准备环境变量
+# 3. Prepare environment variables
 cp .env.example .env
 
-# 4. 启动（dev 模式：本地 admin 账户登录，无需 CAS）
+# 4. Start (dev mode: local admin account, no CAS needed)
 npm run dev
 ```
 
-打开 `http://localhost:3000`，使用 `.env` 中的 `DEV_ADMIN_USER` / `DEV_ADMIN_PASS`（默认 `admin` / `admin123`）登录。
+Open `http://localhost:3000` and sign in with `DEV_ADMIN_USER` / `DEV_ADMIN_PASS` from `.env` (default `admin` / `admin123`).
 
-## 配置说明
+## Configuration
 
-### .env（进程级配置）
+### `.env` (process-level)
 
-| 变量 | 说明 | 默认值 |
+| Variable | Description | Default |
 |------|------|--------|
-| `PORT` | 监听端口 | 3000 |
-| `SERVICE_URL` | 服务对外地址（用于拼接分享链接） | http://localhost:3000 |
-| `AUTH_MODE` | `cas` 走统一身份认证；`dev` 用本地管理员账户 | dev |
-| `DEV_ADMIN_USER` / `DEV_ADMIN_PASS` | dev 模式账户 | admin / admin123 |
-| `DB_HOST` / `DB_PORT` / `DB_USER` / `DB_PASS` / `DB_NAME` | MySQL 连接 | localhost:3306/html_base |
-| `SESSION_SECRET` | session 签名密钥，**生产必改** | - |
-| `STORAGE_DIR` | 上传文件存储目录 | ./storage |
-| `REVIEW_MODE` | `strict` 同步审查 / `standard` 异步审查 / `relaxed` 仅基础校验 | standard |
+| `PORT` | Listen port | 3000 |
+| `SERVICE_URL` | Public-facing URL (used to build share links) | http://localhost:3000 |
+| `AUTH_MODE` | `cas` for SSO; `dev` for the local admin account | dev |
+| `DEV_ADMIN_USER` / `DEV_ADMIN_PASS` | dev-mode credentials | admin / admin123 |
+| `DB_HOST` / `DB_PORT` / `DB_USER` / `DB_PASS` / `DB_NAME` | MySQL connection | localhost:3306/html_base |
+| `SESSION_SECRET` | Session signing secret — **must change in production** | - |
+| `STORAGE_DIR` | Upload storage directory | ./storage |
+| `REVIEW_MODE` | `strict` synchronous / `standard` asynchronous / `relaxed` basic validation only | standard |
 
-### sys_configs 表（业务配置，改库即生效，无需重启）
+### `sys_configs` table (business config — edit the DB, takes effect without restart)
 
-| 键 | 说明 |
+| Key | Description |
 |----|------|
-| `cas_server_url_prefix` | CAS 服务地址前缀 |
-| `cas_login_url` | CAS 登录页 |
-| `cas_validate_path` | Ticket 验证路径（`/serviceValidate`） |
-| `cas_callback_url` | 完整回调地址，**必须与 CAS 平台登记的 Service URL 完全一致** |
-| `server_name` | 服务域名 |
-| `frontend_origin` | 前端域名 |
-| `llm_api_url` / `llm_api_key` / `llm_model` | LLM 审查配置，`llm_api_url` 为空则跳过 LLM 审查 |
+| `cas_server_url_prefix` | CAS server URL prefix |
+| `cas_login_url` | CAS login page |
+| `cas_validate_path` | Ticket validation path (`/serviceValidate`) |
+| `cas_callback_url` | Full callback URL — **must match the Service URL registered on the CAS platform exactly** |
+| `server_name` | Service domain |
+| `frontend_origin` | Frontend origin |
+| `llm_api_url` / `llm_api_key` / `llm_model` | LLM review config; empty `llm_api_url` skips LLM review |
 
-## 发布测试/生产环境
+## Internationalization (i18n)
 
-### 1. 切换 CAS 认证
+The UI, the server-rendered pages (login page, Markdown viewer, directory index) and API error messages are available in **Simplified Chinese** and **English**.
+
+- Language is resolved as: URL `?lang=` → cookie `lang` → browser `Accept-Language` → fallback `zh`
+- Switch language from the header toggle (`中` / `EN`) on the main page, or via the `中文 · English` link on share pages; the choice is remembered in the `lang` cookie
+- Message catalogs live in `server/i18n.js` (server) and `public/js/i18n.js` (frontend). To add a language, add a new catalog in both files and extend the `SUPPORTED` list
+
+## Deploying to Staging / Production
+
+### 1. Switch to CAS authentication
 
 ```bash
 # .env
 AUTH_MODE=cas
-SERVICE_URL=https://你的域名
-SESSION_SECRET=<随机长字符串>
+SERVICE_URL=https://your-domain
+SESSION_SECRET=<long random string>
 ```
 
-### 2. 更新数据库中的 CAS 配置
+### 2. Update CAS settings in the database
 
 ```sql
 USE html_base;
-UPDATE sys_configs SET config_value = 'https://你的域名/auth/callback' WHERE config_key = 'cas_callback_url';
-UPDATE sys_configs SET config_value = '你的域名'                        WHERE config_key = 'server_name';
-UPDATE sys_configs SET config_value = 'https://你的域名'                WHERE config_key = 'frontend_origin';
+UPDATE sys_configs SET config_value = 'https://your-domain/auth/callback' WHERE config_key = 'cas_callback_url';
+UPDATE sys_configs SET config_value = 'your-domain'                     WHERE config_key = 'server_name';
+UPDATE sys_configs SET config_value = 'https://your-domain'             WHERE config_key = 'frontend_origin';
 ```
 
-在 CAS 管理平台（金智）登记应用回调地址，须与 `cas_callback_url` **字符串完全一致**。
+Register the callback URL on your CAS admin platform — it must match `cas_callback_url` **character for character**.
 
-### 3. PM2 守护进程
+### 3. Run under PM2
 
 ```bash
 npm install -g pm2
-pm2 start server/index.js --name html-base
+pm2 start server/index.js --name html-md-base
 pm2 save
 ```
 
-### 4. Nginx 反向代理
+### 4. Nginx reverse proxy
 
 ```nginx
 server {
     listen 80;
-    server_name 你的域名;
-    # 如有证书，建议 443 + 强制跳转
+    server_name your-domain;
+    # add 443 + forced redirect if you have a certificate
 
-    client_max_body_size 220m;   # 单项目上限 200MB + 余量
+    client_max_body_size 220m;   # project limit is 200MB + headroom
 
     location / {
         proxy_pass http://127.0.0.1:3000;
@@ -147,49 +159,53 @@ server {
 }
 ```
 
-> 反向代理头必须正确传递：CAS 回调与访问日志 IP 依赖 `X-Forwarded-*`。
+> The proxy headers must be passed through correctly: the CAS callback and access-log IPs depend on `X-Forwarded-*`.
 
-### 5. 备份建议
+### 5. Backups
 
 ```bash
-# 每日备份数据库 + 上传文件
+# Daily: database + uploaded files
 mysqldump -u root -p html_base > backup_$(date +%F).sql
 tar czf storage_$(date +%F).tar.gz storage/
 ```
 
-## API 概览
+## API Overview
 
-| 方法 | 路径 | 说明 |
+| Method | Path | Description |
 |------|------|------|
-| GET | `/auth/login` | 跳转登录（CAS 或 dev 登录页） |
-| GET | `/auth/callback` | CAS 回调验证 ticket |
-| GET | `/auth/me` | 当前用户信息 |
-| POST | `/api/projects` | 上传创建项目（multipart: files, name?, expiresIn?, visibility?, dirId?） |
-| GET | `/api/projects?dirId=` | 当前目录项目列表 |
-| GET | `/api/projects/search?q=&tag=` | 全局搜索 |
-| POST | `/api/projects/:id/upload` | 覆盖上传（版本 +1） |
-| PUT | `/api/projects/:id/tags` | 设置标签 |
-| PUT | `/api/projects/:id/visibility` | 修改可见性 |
-| PUT | `/api/projects/:id/expires` | 修改有效期 |
-| DELETE | `/api/projects` / `/api/projects/:id` | 批量/单个删除 |
-| GET/POST/DELETE | `/api/dirs` | 目录列表/创建/递归删除 |
-| GET | `/api/dirs/path?id=` | 面包屑路径 |
-| GET | `/s/:shortId` | 访问页面（HTML 直出 / MD 渲染） |
-| GET | `/s/:shortId/*` | 关联静态资源 |
+| GET | `/auth/login` | Redirect to login (CAS or dev login page) |
+| GET | `/auth/callback` | CAS callback (ticket validation) |
+| GET | `/auth/me` | Current user |
+| POST | `/api/projects` | Upload & create project (multipart: files, name?, expiresIn?, visibility?, dirId?) |
+| GET | `/api/projects?dirId=` | List projects in a folder |
+| GET | `/api/projects/search?q=&tag=` | Global search |
+| POST | `/api/projects/:id/upload` | Overwrite upload (version +1) |
+| PUT | `/api/projects/:id/tags` | Set tags |
+| PUT | `/api/projects/:id/visibility` | Update visibility |
+| PUT | `/api/projects/:id/expires` | Update expiry |
+| DELETE | `/api/projects` / `/api/projects/:id` | Batch / single delete |
+| GET/POST/DELETE | `/api/dirs` | List / create / recursively delete folders |
+| GET | `/api/dirs/path?id=` | Breadcrumb path |
+| GET | `/s/:shortId` | Open share page (HTML passthrough / MD rendering / directory index) |
+| GET | `/s/:shortId/*` | Static assets within a project |
 
-## 安全说明
+## Security Notes
 
-- **文件类型白名单**：仅接受网页/文本类（html、css、js、md、txt、json、svg 等）及配套图片、字体；pdf、Office、压缩包、音视频、可执行文件一律拒绝
-- **规则审查**：禁止扩展名、外部脚本引用、eval/Function、Cookie 外发、钓鱼表单、隐藏 iframe、键盘记录、挖矿特征
-- **运行时**：预览页 CSP 限制资源来源；Markdown 渲染页 `default-src 'none'` 完全禁用脚本；路径穿越防护
-- **访问控制**：`team`/`private` 需 CAS 登录态；`public` 链接任何人可访问——对外分享前请确认内容审查已通过
+- **File-type whitelist**: only web/text content (html, css, js, md, txt, json, svg, …) plus companion images and fonts are accepted; PDF, Office documents, archives, audio/video and executables are rejected
+- **Rule engine**: forbidden extensions, external script references, eval/Function, cookie exfiltration, phishing forms, hidden iframes, keyloggers, mining signatures
+- **Runtime**: CSP restricts resource origins on preview pages; Markdown pages use `default-src 'none'` (scripts fully disabled); path-traversal protection
+- **Access control**: `team`/`private` require a CAS session; `public` links are open to anyone — make sure the security review has passed before sharing externally
 
-## 常见问题
+## FAQ
 
-| 问题 | 处理 |
+| Problem | Fix |
 |------|------|
-| CAS 回调报 ticket 验证失败 | 核对 `cas_callback_url` 与 CAS 平台登记地址是否逐字符一致 |
-| 反代后回调地址变成内网 IP | 检查 Nginx 是否传递 `X-Forwarded-Proto` / `X-Forwarded-Host` |
-| 上传中文文件名乱码 | 已在服务端修复（latin1→utf8 还原），无需处理 |
-| 旧版本数据库升级 | 按需执行 `sql/migrate_public_visibility.sql`、`sql/migrate_directories.sql` |
-| 彻底重置数据库 | `DROP DATABASE html_base;` 后重新执行 `sql/schema.sql` |
+| CAS callback fails ticket validation | Check that `cas_callback_url` matches the URL registered on the CAS platform character for character |
+| Callback URL becomes an internal IP behind the proxy | Make sure Nginx passes `X-Forwarded-Proto` / `X-Forwarded-Host` |
+| Garbled Chinese filenames on upload | Already fixed server-side (latin1→utf8 restoration), nothing to do |
+| Upgrading an older database | Run `sql/migrate_public_visibility.sql` and/or `sql/migrate_directories.sql` as needed |
+| Full database reset | `DROP DATABASE html_base;` then re-run `sql/schema.sql` |
+
+## License
+
+[MIT](./LICENSE) © 2026 quanrenai.Soy

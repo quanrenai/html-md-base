@@ -1,4 +1,5 @@
 const { query } = require('../db');
+const { i18nError } = require('../i18n');
 
 /**
  * 设置项目标签（全量替换）
@@ -12,7 +13,7 @@ async function setProjectTags(userId, projectId, tagNames) {
     'SELECT id FROM projects WHERE id = ? AND user_id = ? AND status = "active"',
     [projectId, userId]
   );
-  if (!projects.length) throw new Error('项目不存在或无权操作');
+  if (!projects.length) throw i18nError('projects.notFoundOrForbidden');
 
   // 清除旧标签
   await query('DELETE FROM project_tags WHERE project_id = ?', [projectId]);

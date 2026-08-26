@@ -1,5 +1,6 @@
 const { marked } = require('marked');
 const sanitizeHtml = require('sanitize-html');
+const { t, langSwitchHtml } = require('../i18n');
 
 marked.setOptions({
   gfm: true,
@@ -69,15 +70,27 @@ const MERMAID_STYLES = `
  * @param {string} mdContent
  * @param {string} title
  * @param {string} [downloadUrl] 下载原始文件的链接（右上角按钮），空串则不显示
+ * @param {'zh'|'en'} [lang] 页面语言（下载按钮文案、语言切换链接）
  * @returns {{ html: string, hasMermaid: boolean }}
  */
-function renderMarkdownPage(mdContent, title, downloadUrl = '') {
+function renderMarkdownPage(mdContent, title, downloadUrl = '', lang = 'zh') {
   const body = sanitizeBody(marked.parse(mdContent || ''));
   const safeTitle = escapeHtml(title || 'Markdown');
   const hasMermaid = body.includes('language-mermaid');
+  // 语言切换链接固定在右下角（页面 CSP 禁脚本，只能用纯链接）
+  const langSwitch = `
+  <style>
+    .md-lang { position: fixed; right: 16px; bottom: 14px; z-index: 100;
+      font-family: 'Nunito', 'Noto Sans SC', sans-serif; font-size: 12.5px; }
+    .md-lang a { color: #8c7b6b; text-decoration: none; font-weight: 700; }
+    .md-lang a:hover { color: #4a9d78; text-decoration: underline; }
+    .md-lang .current { color: #4a3f35; font-weight: 800; }
+    .md-lang .lang-sep { margin: 0 6px; color: #d8cbb6; }
+  </style>
+  <div class="md-lang">${langSwitchHtml(downloadUrl ? downloadUrl.split('?')[0] : '', lang)}</div>`;
 
   const html = `<!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="${lang === 'en' ? 'en' : 'zh-CN'}">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -152,9 +165,10 @@ function renderMarkdownPage(mdContent, title, downloadUrl = '') {
 </style>
 </head>
 <body>
-${downloadUrl ? `<a class="md-download" href="${escapeHtml(downloadUrl)}" download title="下载原始文件">⬇ 下载原文件</a>` : ''}
+${downloadUrl ? `<a class="md-download" href="${escapeHtml(downloadUrl)}" download title="${t(lang, 'serve.downloadTitle')}">${t(lang, 'serve.download')}</a>` : ''}
 <article class="md-body">${body}</article>
 ${hasMermaid ? MERMAID_SCRIPTS : ''}
+${langSwitch}
 </body>
 </html>`;
 

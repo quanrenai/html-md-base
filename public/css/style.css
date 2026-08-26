@@ -95,6 +95,27 @@ body::before {
 .user-area { display: flex; align-items: center; gap: 12px; }
 .username { font-weight: 800; color: var(--animal-text-secondary); }
 
+/* ===== 语言切换器 ===== */
+.lang-switch {
+  display: inline-flex; align-items: center;
+  border: 2px solid var(--animal-border);
+  border-radius: 999px; overflow: hidden;
+  background: var(--animal-card);
+}
+.lang-btn {
+  padding: 4px 10px;
+  font-family: inherit; font-size: 12px; font-weight: 800;
+  color: var(--animal-text-secondary);
+  background: none; border: none; cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.lang-btn + .lang-btn { border-left: 2px solid var(--animal-border); }
+.lang-btn:hover { color: var(--animal-primary-active); }
+.lang-btn.active {
+  background: var(--animal-primary);
+  color: #fff;
+}
+
 /* ===== 分栏布局 ===== */
 .main {
   position: relative;

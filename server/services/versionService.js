@@ -4,6 +4,7 @@ const storageService = require('./storageService');
 const reviewService = require('./reviewService');
 const config = require('../config');
 const { detectEntryFile } = require('../utils/entryFile');
+const { i18nError } = require('../i18n');
 
 /**
  * 覆盖上传（新版本）
@@ -19,8 +20,8 @@ async function uploadNewVersion(userId, projectId, files) {
     'SELECT id, user_id, current_version, short_id FROM projects WHERE id = ? AND status = "active"',
     [projectId]
   );
-  if (!projects.length) throw new Error('项目不存在');
-  if (projects[0].user_id !== userId) throw new Error('无权操作此项目');
+  if (!projects.length) throw i18nError('projects.notFound');
+  if (projects[0].user_id !== userId) throw i18nError('projects.forbidden');
 
   const project = projects[0];
   const newVersion = project.current_version + 1;
@@ -107,8 +108,8 @@ async function getVersionHistory(userId, projectId) {
     'SELECT id, user_id, current_version FROM projects WHERE id = ? AND status = "active"',
     [projectId]
   );
-  if (!projects.length) throw new Error('项目不存在');
-  if (projects[0].user_id !== userId) throw new Error('无权查看');
+  if (!projects.length) throw i18nError('projects.notFound');
+  if (projects[0].user_id !== userId) throw i18nError('projects.forbidden');
 
   const versions = await query(
     `SELECT version, storage_id, entry_file, total_size, file_count, created_at

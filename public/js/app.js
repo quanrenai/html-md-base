@@ -1,4 +1,5 @@
 (function () {
+  const { t } = I18N;
   const $ = (sel) => document.querySelector(sel);
   const dropZone = $('#dropZone');
   const fileInput = $('#fileInput');
@@ -12,7 +13,9 @@
   const emptyState = $('#emptyState');
   const checkAll = $('#checkAll');
   const batchDeleteBtn = $('#batchDeleteBtn');
+  const batchDeleteLabel = $('#batchDeleteLabel');
   const copyAllBtn = $('#copyAllBtn');
+  const copyAllLabel = $('#copyAllLabel');
   const newDirBtn = $('#newDirBtn');
   const projectCount = $('#projectCount');
   const usernameEl = $('#username');
@@ -22,6 +25,7 @@
   const tagFilters = $('#tagFilters');
   const breadcrumb = $('#breadcrumb');
   const targetDirPath = $('#targetDirPath');
+  const langSwitch = $('#langSwitch');
 
   // 分享面板
   const urlModal = $('#urlModal');
@@ -74,10 +78,10 @@
 
   // ===== 分享面板 =====
   function expiryText(expiresAt) {
-    if (!expiresAt) return '永久有效';
+    if (!expiresAt) return t('expiry.foreverValid');
     const days = Math.ceil((new Date(expiresAt) - Date.now()) / 86400000);
-    if (days <= 0) return '已过期';
-    return `${days} 天后过期`;
+    if (days <= 0) return t('expiry.expired');
+    return t('expiry.daysLeft', { n: days });
   }
   // 将过期时间反查为预设档位（1/7/30/90），用于分段控件回显选中态
   function expiryPreset(expiresAt) {
@@ -87,7 +91,7 @@
   }
   function refreshShareStatus() {
     if (!shareProject) return;
-    const vis = (VIS_META[shareProject.visibility] || VIS_META.team).label;
+    const vis = visLabel(shareProject.visibility);
     shareStatus.textContent = `${vis} · ${expiryText(shareProject.expires_at)}`;
   }
   function markSeg(container, key, value) {
@@ -97,7 +101,7 @@
   }
   function openSharePanel(project) {
     shareProject = project;
-    shareTitle.textContent = `分享 · ${displayName(project)}`;
+    shareTitle.textContent = t('share.titleWithName', { name: displayName(project) });
     urlInput.value = projectUrl(project.short_id);
     markSeg(visSegmented, 'vis', project.visibility);
     markSeg(expireSegmented, 'exp', expiryPreset(project.expires_at));
@@ -109,7 +113,7 @@
   function closeSharePanel() { urlModal.hidden = true; shareProject = null; }
   urlModalClose.onclick = closeSharePanel;
   urlModal.onclick = (e) => { if (e.target === urlModal) closeSharePanel(); };
-  urlCopyBtn.onclick = async () => { await navigator.clipboard.writeText(urlInput.value); showToast('链接已复制'); };
+  urlCopyBtn.onclick = async () => { await navigator.clipboard.writeText(urlInput.value); showToast(t('toast.linkCopied')); };
 
   visSegmented.addEventListener('click', async (e) => {
     const btn = e.target.closest('.seg-btn');
@@ -120,7 +124,7 @@
       shareProject.visibility = vis;
       markSeg(visSegmented, 'vis', vis);
       refreshShareStatus();
-      showToast('已设为' + (VIS_META[vis] || VIS_META.team).label);
+      showToast(t('toast.setVis', { label: visLabel(vis) }));
       loadView();
     } catch (err) { showToast(err.message); }
   });
@@ -133,7 +137,7 @@
       shareProject.expires_at = result.expiresAt;
       markSeg(expireSegmented, 'exp', exp);
       refreshShareStatus();
-      showToast(exp === '' ? '已设为永久有效' : `已设为 ${exp} 天后过期`);
+      showToast(exp === '' ? t('toast.setExpireForever') : t('toast.setExpireDays', { n: Number(exp) }));
       loadView();
     } catch (err) { showToast(err.message); }
   });
@@ -147,35 +151,33 @@
   function formatTime(dateStr) {
     const diff = Date.now() - new Date(dateStr).getTime();
     const min = Math.floor(diff / 60000);
-    if (min < 1) return '刚刚';
-    if (min < 60) return min + ' 分钟前';
+    if (min < 1) return t('time.justNow');
+    if (min < 60) return t('time.minutesAgo', { n: min });
     const hr = Math.floor(min / 60);
-    if (hr < 24) return hr + ' 小时前';
+    if (hr < 24) return t('time.hoursAgo', { n: hr });
     const day = Math.floor(hr / 24);
-    if (day < 30) return day + ' 天前';
-    return new Date(dateStr).toLocaleDateString('zh-CN');
+    if (day < 30) return t('time.daysAgo', { n: day });
+    return new Date(dateStr).toLocaleDateString(I18N.lang === 'en' ? 'en-US' : 'zh-CN');
   }
   function formatExpiry(expiresAt) {
     if (!expiresAt) return '';
     const days = Math.ceil((new Date(expiresAt) - Date.now()) / 86400000);
-    if (days <= 0) return '<span class="expire-tag expired">已过期</span>';
-    if (days <= 3) return `<span class="expire-tag soon">${days}天后过期</span>`;
-    return `<span class="expire-tag">${days}天</span>`;
+    if (days <= 0) return `<span class="expire-tag expired">${t('expiry.expired')}</span>`;
+    if (days <= 3) return `<span class="expire-tag soon">${t('expiry.soonTag', { n: days })}</span>`;
+    return `<span class="expire-tag">${t('expiry.daysTag', { n: days })}</span>`;
   }
   function reviewBadge(status) {
     if (status === 'passed') return '';  // 已通过不显示，节省空间
-    const m = { pending: ['status-pending', '审查中'], blocked: ['status-blocked', '已拦截'] };
+    const m = { pending: ['status-pending', t('review.pending')], blocked: ['status-blocked', t('review.blocked')] };
     const [cls, label] = m[status] || m.pending;
     return `<span class="status-badge ${cls}"><span class="status-dot"></span>${label}</span>`;
   }
-  const VIS_META = {
-    team:    { label: '团队可见', cls: 'vis-team',    desc: '团队可见（需登录）' },
-    public:  { label: '公开访问', cls: 'vis-public',  desc: '公开访问（免登录）' },
-    private: { label: '仅自己',   cls: 'vis-private', desc: '仅自己可见' },
-  };
+  // 可见性徽标：文案从词典取（cls 仅作样式类名），未知值回退 team
+  const VIS_CLS = { team: 'vis-team', public: 'vis-public', private: 'vis-private' };
+  function visKey(v) { return VIS_CLS[v] ? v : 'team'; }
+  function visLabel(v) { return t('vis.' + visKey(v)); }
   function visibilityBadge(v) {
-    const m = VIS_META[v] || VIS_META.team;
-    return `<span class="vis-badge ${m.cls}" title="${m.desc}">${m.label}</span>`;
+    return `<span class="vis-badge ${VIS_CLS[visKey(v)]}" title="${t('vis.' + visKey(v) + '.desc')}">${visLabel(v)}</span>`;
   }
 
   // ===== 文件类型图标（OS 风格大图标）=====
@@ -288,23 +290,23 @@
         renderList(currentProjects, currentDirs);
       }
       updateTargetDir();
-    } catch { showToast('加载失败'); }
+    } catch { showToast(t('toast.loadFailed')); }
   }
 
   function updateTargetDir() {
-    const label = currentPath.length
-      ? '📂 ' + currentPath.map(p => p.name).join(' / ')
-      : '📂 根目录';
-    targetDirPath.textContent = label;
-    targetDirPath.title = '上传将保存到：' + (currentPath.length ? currentPath.map(p => p.name).join(' / ') : '根目录');
+    const pathText = currentPath.length
+      ? currentPath.map(p => p.name).join(' / ')
+      : t('target.rootName');
+    targetDirPath.textContent = currentPath.length ? '📂 ' + pathText : t('upload.rootDir');
+    targetDirPath.title = t('target.saveToPrefix') + pathText;
   }
 
   function renderBreadcrumb(searching) {
     if (searching) {
-      breadcrumb.innerHTML = '<span class="crumb current">🔍 搜索结果（全部目录）</span>';
+      breadcrumb.innerHTML = `<span class="crumb current">${t('breadcrumb.searchResults')}</span>`;
       return;
     }
-    let html = `<button class="crumb ${currentPath.length === 0 ? 'current' : ''}" data-dir-id="">🏠 根目录</button>`;
+    let html = `<button class="crumb ${currentPath.length === 0 ? 'current' : ''}" data-dir-id="">${t('breadcrumb.root')}</button>`;
     currentPath.forEach((seg, i) => {
       const isCurrent = i === currentPath.length - 1;
       html += `<span class="crumb-sep">/</span>`;
@@ -342,7 +344,7 @@
         <td class="col-time">${formatTime(dir.created_at)}</td>
         <td class="col-actions">
           <div class="actions-cell">
-            <button class="btn-icon danger" title="删除目录" data-action="deldir" data-id="${dir.id}" data-name="${escapeHtml(dir.name)}">
+            <button class="btn-icon danger" title="${t('action.deleteDir')}" data-action="deldir" data-id="${dir.id}" data-name="${escapeHtml(dir.name)}">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
             </button>
           </div>
@@ -353,7 +355,7 @@
   function projectRowHtml(p, i) {
     const blocked = p.review_status === 'blocked';
     const url = projectUrl(p.short_id);
-    const countHtml = isFolder(p) ? `<span>${p.file_count} 个文件</span>` : '';
+    const countHtml = isFolder(p) ? `<span>${t('fileMeta.fileCount', { n: p.file_count })}</span>` : '';
     return `
       <tr style="animation-delay:${Math.min(i, 12) * 35}ms">
         <td class="col-check"><input type="checkbox" class="row-check" data-id="${p.id}" data-short-id="${p.short_id}"></td>
@@ -380,8 +382,8 @@
         <td class="col-time">${formatTime(p.created_at)}</td>
         <td class="col-actions">
           <div class="actions-cell">
-            <button class="btn-link" data-action="url" data-short-id="${p.short_id}" data-vis="${p.visibility}">编辑</button>
-            <button class="btn-icon danger" title="删除" data-action="delete" data-id="${p.id}">
+            <button class="btn-link" data-action="url" data-short-id="${p.short_id}" data-vis="${p.visibility}">${t('action.edit')}</button>
+            <button class="btn-icon danger" title="${t('action.delete')}" data-action="delete" data-id="${p.id}">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
             </button>
           </div>
@@ -414,8 +416,8 @@
     copyAllBtn.hidden = n === 0;
     batchDeleteBtn.hidden = n === 0;
     if (n > 0) {
-      copyAllBtn.textContent = `复制所选地址 (${n})`;
-      batchDeleteBtn.textContent = `删除所选 (${n})`;
+      copyAllLabel.textContent = t('batch.copyN', { n });
+      batchDeleteLabel.textContent = t('batch.deleteN', { n });
     }
   }
   fileListBody.addEventListener('change', (e) => {
@@ -449,18 +451,18 @@
       if (proj) openSharePanel(proj);
     }
     if (action === 'delete') {
-      if (!await showConfirm('确定要删除这个项目吗？删除后不可恢复。')) return;
+      if (!await showConfirm(t('confirm.deleteProject'))) return;
       try {
         await api.deleteProject(+btn.dataset.id);
-        showToast('已删除');
+        showToast(t('toast.deleted'));
         loadView();
       } catch (err) { showToast(err.message); }
     }
     if (action === 'deldir') {
-      if (!await showConfirm(`确定要删除目录「${btn.dataset.name}」吗？其中的子目录和项目将一并删除。`)) return;
+      if (!await showConfirm(t('confirm.deleteDir', { name: btn.dataset.name }))) return;
       try {
         const result = await api.deleteDir(+btn.dataset.id);
-        showToast(`已删除 ${result.deletedDirs} 个目录、${result.deletedProjects} 个项目`);
+        showToast(t('toast.dirDeleted', { dirs: result.deletedDirs, projects: result.deletedProjects }));
         loadView();
         loadTags();
       } catch (err) { showToast(err.message); }
@@ -472,15 +474,15 @@
     if (!checked.length) return;
     const urls = checked.map(c => projectUrl(c.shortId)).join('\n');
     await navigator.clipboard.writeText(urls);
-    showToast(`已复制 ${checked.length} 个访问地址`);
+    showToast(t('toast.copiedN', { n: checked.length }));
   });
   batchDeleteBtn.addEventListener('click', async () => {
     const ids = getChecked().map(c => c.id);
     if (!ids.length) return;
-    if (!await showConfirm(`确定要删除选中的 ${ids.length} 个项目吗？`)) return;
+    if (!await showConfirm(t('confirm.batchDelete', { n: ids.length }))) return;
     try {
       await api.batchDelete(ids);
-      showToast(`已删除 ${ids.length} 个项目`);
+      showToast(t('toast.batchDeleted', { n: ids.length }));
       checkAll.checked = false;
       loadView();
     } catch (err) { showToast(err.message); }
@@ -511,11 +513,11 @@
   dirModal.onclick = (e) => { if (e.target === dirModal) closeDirModal(); };
   async function submitNewDir() {
     const name = dirNameInput.value.trim();
-    if (!name) { showToast('请输入目录名称'); return; }
+    if (!name) { showToast(t('toast.dirNameRequired')); return; }
     try {
       await api.createDir(name, currentDirId);
       closeDirModal();
-      showToast('目录已创建');
+      showToast(t('toast.dirCreated'));
       loadView();
     } catch (err) { showToast(err.message); }
   }
@@ -534,12 +536,12 @@
 
     // 文件类型过滤
     const { kept, skipped } = uploadManager.filterAllowed(rawFiles);
-    if (skipped > 0) showToast(`已跳过 ${skipped} 个不支持的文件`);
-    if (!kept.length) { showToast('没有支持的文件类型'); return; }
+    if (skipped > 0) showToast(t('toast.skippedN', { n: skipped }));
+    if (!kept.length) { showToast(t('toast.noSupported')); return; }
 
     uploadProgress.hidden = false;
     progressFill.style.width = '0%';
-    progressText.textContent = '上传中...';
+    progressText.textContent = t('upload.uploading');
 
     const formData = uploadManager.buildFormData(kept);
     if (expireSelect.value) formData.append('expiresIn', expireSelect.value);
@@ -551,17 +553,17 @@
         progressFill.style.width = pct + '%';
         progressText.textContent = pct + '%';
       });
-      progressText.textContent = '完成';
+      progressText.textContent = t('upload.done');
       setTimeout(() => { uploadProgress.hidden = true; }, 600);
 
       if (result.reviewStatus === 'blocked') {
-        showToast('上传完成，但未通过安全审查');
+        showToast(t('toast.uploadBlocked'));
       } else {
-        showToast('上传成功');
+        showToast(t('toast.uploadSuccess'));
         openSharePanel({
           id: result.projectId,
           short_id: result.shortId,
-          name: '新上传的项目',
+          name: t('share.newProject'),
           visibility: visibilitySelect.value,
           expires_at: result.expiresAt || null,
         });
@@ -592,6 +594,12 @@
   logoutBtn.addEventListener('click', async () => {
     const data = await api.logout();
     window.location.href = data.logoutUrl || '/auth/login';
+  });
+
+  // ===== 语言切换 =====
+  [...langSwitch.querySelectorAll('.lang-btn')].forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.lang === I18N.lang);
+    btn.addEventListener('click', () => I18N.setLang(btn.dataset.lang));
   });
 
   initUser();
